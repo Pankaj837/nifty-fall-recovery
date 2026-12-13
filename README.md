@@ -121,3 +121,7 @@ The engine is `src/engine.py` (configure with `Config(threshold, hold, decluster
 
 `data/` raw and clean data. `src/` engine and statistics. `notebooks/` analysis in order. `docs/` research note, AI usage note and AI log.
 
+
+## License
+
+[MIT](LICENSE). NIFTY 50 price data comes from Yahoo Finance via `yfinance` and is subject to Yahoo's terms.
