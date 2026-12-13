@@ -119,7 +119,7 @@ The engine is `src/engine.py` (configure with `Config(threshold, hold, decluster
 
 ## Repository layout
 
-`data/` raw and clean data. `src/` engine and statistics. `notebooks/` analysis in order. `docs/` research note, AI usage note and AI log.
+`data/` raw and clean data. `src/` engine and statistics. `notebooks/` analysis in order. `docs/` research note, AI usage note, AI log, and a [complete guide](docs/NIFTY_Project_Complete_Guide.md) that explains the project from zero (concepts, timeline, code and every notebook cell).
 
 
 ## License
