@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+      - name: Lint
+        run: |
+          ruff check .
+          ruff format --check .
+      - name: Validate notebooks
+        run: python -c "import glob, nbformat; [nbformat.validate(nbformat.read(f, as_version=4)) for f in sorted(glob.glob('notebooks/*.ipynb'))]; print('notebooks valid')"
+      - name: Test (includes the README's headline numbers)
+        run: pytest -q

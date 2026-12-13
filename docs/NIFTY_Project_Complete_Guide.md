@@ -482,15 +482,18 @@ Run order for the notebooks: 01, 02, 03, 04, 05, 06 (once), 07, 08.
 from dataclasses import dataclass
 import pandas as pd
 
+
 @dataclass
 class Config:
-    threshold: float = -0.02     # event: close-to-close return <= this
-    hold: int = 5                # entry = next open (day 1), exit = close of day `hold`
-    decluster: bool = True       # skip events while a trade is still open
+    threshold: float = -0.02  # event: close-to-close return <= this
+    hold: int = 5  # entry = next open (day 1), exit = close of day `hold`
+    decluster: bool = True  # skip events while a trade is still open
     cost_per_side: float = 0.0005
+
 
 def load_clean(path="../data/clean_nifty.csv"):
     return pd.read_csv(path, parse_dates=["Date"]).set_index("Date")
+
 
 def prepare(df, hold):
     d = df.copy()
@@ -501,6 +504,7 @@ def prepare(df, hold):
     d["fwd_ret"] = d["exit_price"] / d["entry_price"] - 1
     return d
 
+
 def _window(d, start, end):
     m = d["fwd_ret"].notna()
     if start:
@@ -508,6 +512,7 @@ def _window(d, start, end):
     if end:  # the whole trade must finish inside the period
         m &= d["exit_date"] <= pd.Timestamp(end)
     return d[m]
+
 
 def get_events(df, cfg, start=None, end=None):
     d = prepare(df, cfg.hold)
@@ -523,6 +528,7 @@ def get_events(df, cfg, start=None, end=None):
                 busy_until = i + cfg.hold
         ev = ev.loc[keep]
     return ev
+
 
 def get_baseline(df, cfg, start=None, end=None):
     d = prepare(df, cfg.hold)
@@ -556,6 +562,7 @@ def get_baseline(df, cfg, start=None, end=None):
 import numpy as np
 from scipy import stats
 
+
 def summarize(x, cost_round_trip=0.0):
     x = np.asarray(x, dtype=float)
     return {
@@ -570,11 +577,13 @@ def summarize(x, cost_round_trip=0.0):
         "net_mean_%": (x - cost_round_trip).mean() * 100,
     }
 
+
 def bootstrap_ci(x, n_boot=10000, alpha=0.05, seed=42):
     rng = np.random.default_rng(seed)
     x = np.asarray(x, dtype=float)
     means = rng.choice(x, size=(n_boot, len(x)), replace=True).mean(axis=1)
     return np.percentile(means, [100 * alpha / 2, 100 * (1 - alpha / 2)])
+
 
 def block_bootstrap_means(x, block=20, n_boot=5000, seed=43):
     # baseline returns overlap, so resample in blocks to keep their dependence
@@ -585,8 +594,9 @@ def block_bootstrap_means(x, block=20, n_boot=5000, seed=43):
     out = np.empty(n_boot)
     for b in range(n_boot):
         starts = rng.integers(0, n - block + 1, size=k)
-        out[b] = np.concatenate([x[s:s + block] for s in starts])[:n].mean()
+        out[b] = np.concatenate([x[s : s + block] for s in starts])[:n].mean()
     return out
+
 
 def diff_test(ev, base, block=20, n_boot=5000, seed=42):
     ev = np.asarray(ev, dtype=float)
@@ -636,7 +646,10 @@ df.columns = df.columns.get_level_values(0)
 df = df.reset_index()
 df.to_csv("../data/raw_nifty.csv", index=False)
 
-print(df.head()); print(df.tail()); print(df.shape); print(df.dtypes)
+print(df.head())
+print(df.tail())
+print(df.shape)
+print(df.dtypes)
 ```
 Markdown note in the notebook:
 ```
@@ -652,6 +665,7 @@ Note: Volume is 0 for the index in many rows and is not used. Raw file is never 
 Cell 1: basic checks
 ```python
 import pandas as pd, numpy as np
+
 df = pd.read_csv("../data/raw_nifty.csv", parse_dates=["Date"])
 
 print("Range:", df["Date"].min(), "to", df["Date"].max(), "| rows:", len(df))
@@ -664,9 +678,10 @@ Cell 2: OHLC validity
 ohlc = ["Open", "High", "Low", "Close"]
 print("Non-positive prices:", (df[ohlc] <= 0).any(axis=1).sum())
 print("High < Low:", (df["High"] < df["Low"]).sum())
-print("Open/Close outside High-Low:",
-      ((df["High"] < df[["Open","Close"]].max(axis=1)) |
-       (df["Low"] > df[["Open","Close"]].min(axis=1))).sum())
+print(
+    "Open/Close outside High-Low:",
+    ((df["High"] < df[["Open", "Close"]].max(axis=1)) | (df["Low"] > df[["Open", "Close"]].min(axis=1))).sum(),
+)
 print("Zero-range days (High == Low):", (df["High"] == df["Low"]).sum())
 print("Adj Close != Close:", (df["Adj Close"] != df["Close"]).sum())
 ```
@@ -685,7 +700,7 @@ Cell 4: save the clean file
 ```python
 raw = pd.read_csv("../data/raw_nifty.csv", parse_dates=["Date"])
 clean = raw[["Date", "Open", "High", "Low", "Close"]]
-clean = clean[clean["Date"] < "2026-09-23"]   # drop today's possibly incomplete bar
+clean = clean[clean["Date"] < "2026-09-23"]  # drop today's possibly incomplete bar
 clean.to_csv("../data/clean_nifty.csv", index=False)
 print(clean.shape, clean["Date"].min(), clean["Date"].max())
 ```
@@ -702,13 +717,15 @@ Cleaning log
 
 ### 03_events.ipynb
 ```python
-import sys; sys.path.append("../src")
+import sys
+
+sys.path.append("../src")
 from engine import *
 
 df = load_clean()
 cfg = Config(threshold=-0.02, hold=5)
 
-ev   = get_events(df, cfg, end="2017-12-31")
+ev = get_events(df, cfg, end="2017-12-31")
 base = get_baseline(df, cfg, end="2017-12-31")
 
 print("Dev events (declustered):", len(ev))
@@ -719,7 +736,9 @@ print(ev[["ret", "entry_price", "exit_price", "fwd_ret"]].head(10))
 
 ### 04_stats.ipynb (the PRIMARY test)
 ```python
-import sys; sys.path.append("../src")
+import sys
+
+sys.path.append("../src")
 import pandas as pd
 from engine import *
 from research_stats import *
@@ -728,12 +747,11 @@ df = load_clean()
 cfg = Config(threshold=-0.02, hold=5)
 END = "2017-12-31"
 
-ev   = get_events(df, cfg, end=END)
+ev = get_events(df, cfg, end=END)
 base = get_baseline(df, cfg, end=END)
 rt = 2 * cfg.cost_per_side
 
-print(pd.DataFrame({"events": summarize(ev["fwd_ret"], rt),
-                    "baseline": summarize(base["fwd_ret"], rt)}).round(3))
+print(pd.DataFrame({"events": summarize(ev["fwd_ret"], rt), "baseline": summarize(base["fwd_ret"], rt)}).round(3))
 print("Event mean 95% bootstrap CI (%):", (bootstrap_ci(ev["fwd_ret"]) * 100).round(3))
 print(diff_test(ev["fwd_ret"], base["fwd_ret"], block=20))
 ```
@@ -742,7 +760,9 @@ Markdown: "Primary test (fixed in advance): threshold -2%, hold 5, development p
 
 ### 05_robustness.ipynb
 ```python
-import sys; sys.path.append("../src")
+import sys
+
+sys.path.append("../src")
 import pandas as pd
 from engine import *
 from research_stats import *
@@ -754,21 +774,23 @@ rows = []
 for thr in [-0.015, -0.02, -0.03]:
     for h in [1, 3, 5, 10]:
         cfg = Config(threshold=thr, hold=h)
-        ev   = get_events(df, cfg, end=END)
+        ev = get_events(df, cfg, end=END)
         base = get_baseline(df, cfg, end=END)
         r = diff_test(ev["fwd_ret"], base["fwd_ret"], block=20, n_boot=2000)
-        rows.append({
-            "thr_%": thr * 100,
-            "hold": h,
-            "n_events": len(ev),
-            "ev_mean_%": ev["fwd_ret"].mean() * 100,
-            "base_mean_%": base["fwd_ret"].mean() * 100,
-            "diff_%": r["diff_%"],
-            "ci_lo_%": r["ci_lo_%"],
-            "ci_hi_%": r["ci_hi_%"],
-            "p_one_sided": r["p_one_sided"],
-            "net_ev_mean_%": (ev["fwd_ret"].mean() - 2 * cfg.cost_per_side) * 100,
-        })
+        rows.append(
+            {
+                "thr_%": thr * 100,
+                "hold": h,
+                "n_events": len(ev),
+                "ev_mean_%": ev["fwd_ret"].mean() * 100,
+                "base_mean_%": base["fwd_ret"].mean() * 100,
+                "diff_%": r["diff_%"],
+                "ci_lo_%": r["ci_lo_%"],
+                "ci_hi_%": r["ci_hi_%"],
+                "p_one_sided": r["p_one_sided"],
+                "net_ev_mean_%": (ev["fwd_ret"].mean() - 2 * cfg.cost_per_side) * 100,
+            }
+        )
 
 grid = pd.DataFrame(rows).round(3)
 print(grid.to_string(index=False))
@@ -788,7 +810,9 @@ Otherwise I report no support. I will not change any setting after seeing this o
 ```
 Code cell:
 ```python
-import sys; sys.path.append("../src")
+import sys
+
+sys.path.append("../src")
 import pandas as pd
 from engine import *
 from research_stats import *
@@ -797,12 +821,11 @@ df = load_clean()
 cfg = Config(threshold=-0.02, hold=5)
 START = "2018-01-01"
 
-ev   = get_events(df, cfg, start=START)
+ev = get_events(df, cfg, start=START)
 base = get_baseline(df, cfg, start=START)
 rt = 2 * cfg.cost_per_side
 
-print(pd.DataFrame({"events": summarize(ev["fwd_ret"], rt),
-                    "baseline": summarize(base["fwd_ret"], rt)}).round(3))
+print(pd.DataFrame({"events": summarize(ev["fwd_ret"], rt), "baseline": summarize(base["fwd_ret"], rt)}).round(3))
 print("Event mean 95% bootstrap CI (%):", (bootstrap_ci(ev["fwd_ret"]) * 100).round(3))
 print(diff_test(ev["fwd_ret"], base["fwd_ret"], block=20))
 print(ev[["ret", "fwd_ret"]].round(4).to_string())
@@ -812,7 +835,9 @@ print(ev.index.year.value_counts().sort_index())
 
 ### 07_falsification.ipynb
 ```python
-import sys; sys.path.append("../src")
+import sys
+
+sys.path.append("../src")
 import pandas as pd, numpy as np
 from scipy.stats import binomtest
 from engine import *
@@ -822,11 +847,15 @@ df = load_clean()
 cfg = Config(threshold=-0.02, hold=5)
 ev_all, base_all = get_events(df, cfg), get_baseline(df, cfg)
 
+
 def report(name, ev, base):
     r = diff_test(ev["fwd_ret"], base["fwd_ret"], block=20, n_boot=2000)
-    print(f"{name:20s} n={len(ev):3d} ev={ev['fwd_ret'].mean()*100:6.3f}% "
-          f"base={base['fwd_ret'].mean()*100:6.3f}% diff={r['diff_%']:6.3f}% "
-          f"CI=[{r['ci_lo_%']:.2f}, {r['ci_hi_%']:.2f}]")
+    print(
+        f"{name:20s} n={len(ev):3d} ev={ev['fwd_ret'].mean() * 100:6.3f}% "
+        f"base={base['fwd_ret'].mean() * 100:6.3f}% diff={r['diff_%']:6.3f}% "
+        f"CI=[{r['ci_lo_%']:.2f}, {r['ci_hi_%']:.2f}]"
+    )
+
 
 report("Full sample", ev_all, base_all)
 for label, yrs in [("Excl. 2008", [2008]), ("Excl. 2020", [2020]), ("Excl. 2008 & 2020", [2008, 2020])]:
@@ -834,32 +863,40 @@ for label, yrs in [("Excl. 2008", [2008]), ("Excl. 2020", [2020]), ("Excl. 2008 
 
 k, n = (ev_all["fwd_ret"] > 0).sum(), len(ev_all)
 p0 = (base_all["fwd_ret"] > 0).mean()
-print("Event win rate:", round(k / n, 3), "| baseline:", round(p0, 3),
-      "| sign-test p:", round(binomtest(k, n, p0, alternative="greater").pvalue, 3))
+print(
+    "Event win rate:",
+    round(k / n, 3),
+    "| baseline:",
+    round(p0, 3),
+    "| sign-test p:",
+    round(binomtest(k, n, p0, alternative="greater").pvalue, 3),
+)
 ```
 Markdown: "Diagnostics only, run after seeing OOS. They cannot change the conclusion. They only show whether the result depends on the crash years. Excluding 2008 and 2020 flips the sign of the difference (+0.57%) but the CI still includes 0. This subgroup was chosen after seeing results (post-hoc), so it is exploratory only."
 
 ### 08_backtest.ipynb
 ```python
-import sys; sys.path.append("../src")
+import sys
+
+sys.path.append("../src")
 import pandas as pd, numpy as np
 import matplotlib.pyplot as plt
 from engine import *
 
 df = load_clean()
 cfg = Config(threshold=-0.02, hold=5)
-cost = 2 * cfg.cost_per_side          # 0.10% round trip (brokerage + slippage)
+cost = 2 * cfg.cost_per_side  # 0.10% round trip (brokerage + slippage)
 
 trades = get_events(df, cfg)[["ret", "entry_price", "exit_date", "exit_price", "fwd_ret"]].copy()
 trades["net_ret"] = trades["fwd_ret"] - cost
 trades = trades.set_index("exit_date")
 
 gross_eq = (1 + trades["fwd_ret"]).cumprod()
-net_eq   = (1 + trades["net_ret"]).cumprod()
-max_dd   = (net_eq / net_eq.cummax() - 1).min()
+net_eq = (1 + trades["net_ret"]).cumprod()
+max_dd = (net_eq / net_eq.cummax() - 1).min()
 
 first_entry = df.loc[df.index > get_events(df, cfg).index[0], "Open"].iloc[0]
-bh = df.loc[get_events(df, cfg).index[0]:, "Close"]
+bh = df.loc[get_events(df, cfg).index[0] :, "Close"]
 bh_ret = bh.iloc[-1] / first_entry - 1
 bh_dd = (bh / bh.cummax() - 1).min()
 
@@ -873,8 +910,11 @@ print("Buy & hold total return %:", round(bh_ret * 100, 1), "| max drawdown %:",
 print("Time in market %:", round(len(trades) * cfg.hold / len(df) * 100, 1))
 
 plt.figure(figsize=(9, 4))
-gross_eq.plot(label="gross"); net_eq.plot(label="net of costs")
-plt.title("Demonstration only: buy after a -2% day, hold 5 days"); plt.legend(); plt.show()
+gross_eq.plot(label="gross")
+net_eq.plot(label="net of costs")
+plt.title("Demonstration only: buy after a -2% day, hold 5 days")
+plt.legend()
+plt.show()
 ```
 Markdown: "Demonstration only. The research found no evidence of an edge, so this is not a proposed strategy. Rules: signal = close-to-close return <= -2%; buy at next open; sell at close of day 5; one position at a time; 0.05% cost per side; 100% of capital per trade. Limitation: drawdown is measured on trade-level equity, so it understates intra-trade drawdown. It also covers the full sample, including the OOS period, so it is not an out-of-sample test."
 

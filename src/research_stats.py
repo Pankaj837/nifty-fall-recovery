@@ -1,6 +1,7 @@
 import numpy as np
 from scipy import stats
 
+
 def summarize(x, cost_round_trip=0.0):
     x = np.asarray(x, dtype=float)
     return {
@@ -15,11 +16,13 @@ def summarize(x, cost_round_trip=0.0):
         "net_mean_%": (x - cost_round_trip).mean() * 100,
     }
 
+
 def bootstrap_ci(x, n_boot=10000, alpha=0.05, seed=42):
     rng = np.random.default_rng(seed)
     x = np.asarray(x, dtype=float)
     means = rng.choice(x, size=(n_boot, len(x)), replace=True).mean(axis=1)
     return np.percentile(means, [100 * alpha / 2, 100 * (1 - alpha / 2)])
+
 
 def block_bootstrap_means(x, block=20, n_boot=5000, seed=43):
     # baseline returns overlap, so resample in blocks to keep their dependence
@@ -30,8 +33,9 @@ def block_bootstrap_means(x, block=20, n_boot=5000, seed=43):
     out = np.empty(n_boot)
     for b in range(n_boot):
         starts = rng.integers(0, n - block + 1, size=k)
-        out[b] = np.concatenate([x[s:s + block] for s in starts])[:n].mean()
+        out[b] = np.concatenate([x[s : s + block] for s in starts])[:n].mean()
     return out
+
 
 def diff_test(ev, base, block=20, n_boot=5000, seed=42):
     ev = np.asarray(ev, dtype=float)

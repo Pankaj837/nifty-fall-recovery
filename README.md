@@ -1,15 +1,17 @@
 # Does NIFTY recover after a big one-day fall?
 
+[![CI](https://github.com/Pankaj837/nifty-fall-recovery/actions/workflows/ci.yml/badge.svg)](https://github.com/Pankaj837/nifty-fall-recovery/actions/workflows/ci.yml)
+
+> The version submitted is tagged [`submission`](https://github.com/Pankaj837/nifty-fall-recovery/tree/submission).
+> Later commits add the license, the project guide, tests and CI; the analysis and its numbers are unchanged.
+
 **Video walkthrough:** https://drive.google.com/file/d/1bPec_e7YnrYV135RkV16kavYnTllTXiq/view?usp=sharing 
 
 **Result: no evidence for the hypothesis.** This holds in the development period, out-of-sample, and across a robustness grid.
 
-
-
 ## Hypothesis
 
 After NIFTY 50 falls 2% or more close-to-close in one day, the average 5-day forward return is higher than the average 5-day forward return on normal days.
-
 
 ## Data
 
@@ -22,8 +24,6 @@ After NIFTY 50 falls 2% or more close-to-close in one day, the average 5-day for
 - Clean file: `data/clean_nifty.csv` (4664 rows, ends 2026-09-21).
 
 - Price index only: dividends are ignored.
-
-
 
 ## Method
 
@@ -43,19 +43,12 @@ After NIFTY 50 falls 2% or more close-to-close in one day, the average 5-day for
 
 - **Statistics:** mean, median, win rate, std, skew, bootstrap CI for the mean, and a difference-in-means test. The event side is resampled i.i.d. and the baseline is block-bootstrapped (block = 20 days) because baseline returns overlap. The Welch t-test p-value is optimistic for the same reason, so the bootstrap CI is the main evidence.
 
-
-
 ## Results
 
 | Test (-2%, hold 5) | n events | Event mean | Baseline mean | Difference | 95% CI for difference |
-
 |---|---|---|---|---|---|
-
 | Development | 92 | 0.070% | 0.118% | -0.049% | about [-1.0, +0.9] |
-
 | Out-of-sample | 39 | -0.107% | 0.116% | -0.224% | [-1.81, +1.11] |
-
-
 
 - **Robustness grid** (3 thresholds x 4 holds, development only): all 12 confidence intervals include 0. The smallest p-value is 0.246, against a Bonferroni cutoff of 0.0042. The signs are mixed. Hold = 1 is negative at every threshold.
 
@@ -65,13 +58,9 @@ After NIFTY 50 falls 2% or more close-to-close in one day, the average 5-day for
 
 - **Backtest (demonstration only, `08_backtest.ipynb`):** 131 trades, net return -22.7% (gross -11.9%), max trade-level drawdown -52.7%, time in market 14%. Buy and hold returned +336.8%.
 
-
-
 ## What would make me reject the hypothesis
 
 Confidence intervals for the difference that include 0 in both periods, and a negative net mean after costs. Both were observed.
-
-
 
 ## Limitations
 
@@ -96,31 +85,31 @@ Confidence intervals for the difference that include 0 in both periods, and a ne
 - **Statistical vs economic significance:** even the best-looking grid cell (+0.58%) was not significant, and it is small compared with a 4.7% std and 0.10% costs.
 - **Data snooping and overfitting:** the primary test was fixed in advance, and no parameter was tuned. The 12-cell grid is judged against a Bonferroni cutoff (0.0042), and the best cell was not picked. The "excluding 2008 and 2020" result is post-hoc and exploratory. The OOS period was run once with a pre-set rule.
 
-
 ## Reproduce
 
-```
-
+```bash
 python -m venv venv
-
-venv\Scripts\activate
-
+venv\Scripts\activate          # macOS/Linux: source venv/bin/activate
 pip install -r requirements.txt
-
 jupyter notebook
-
 ```
 
 Run the notebooks in order: `01_data` (download, or use the saved `data/raw_nifty.csv`), `02_validation`, `03_events`, `04_stats`, `05_robustness`, `06_oos` (run once), `07_falsification`, `08_backtest`.
 
-The engine is `src/engine.py` (configure with `Config(threshold, hold, decluster, cost_per_side)`) and the statistics are in `src/research_stats.py`.
+The engine is `src/engine.py` (configure with `Config(threshold, hold, decluster, cost_per_side)`) and the statistics are in `src/research_stats.py`. `requirements-lock-windows.txt` pins the exact environment the notebooks were run in.
 
+### Tests
 
+```bash
+pip install -r requirements-dev.txt
+pytest -q
+```
+
+The tests check the trading rules on hand-built price series (entry at the next open, exit on the close of day `hold`, inclusive threshold, declustering, trades that must finish inside their period) and recompute the headline results in the table above from `data/clean_nifty.csv`, so the published numbers cannot silently drift from the code. GitHub Actions runs them, the linter and a notebook validity check on every push.
 
 ## Repository layout
 
-`data/` raw and clean data. `src/` engine and statistics. `notebooks/` analysis in order. `docs/` research note, AI usage note, AI log, and a [complete guide](docs/NIFTY_Project_Complete_Guide.md) that explains the project from zero (concepts, timeline, code and every notebook cell).
-
+`data/` raw and clean data. `src/` engine and statistics. `notebooks/` analysis in order. `tests/` rule and regression tests. `docs/` research note, AI usage note, AI log, and a [complete guide](docs/NIFTY_Project_Complete_Guide.md) that explains the project from zero (concepts, timeline, code and every notebook cell).
 
 ## License
 

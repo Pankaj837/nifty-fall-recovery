@@ -1,15 +1,19 @@
 from dataclasses import dataclass
+
 import pandas as pd
+
 
 @dataclass
 class Config:
-    threshold: float = -0.02     # event: close-to-close return <= this
-    hold: int = 5                # entry = next open (day 1), exit = close of day `hold`
-    decluster: bool = True       # skip events while a trade is still open
+    threshold: float = -0.02  # event: close-to-close return <= this
+    hold: int = 5  # entry = next open (day 1), exit = close of day `hold`
+    decluster: bool = True  # skip events while a trade is still open
     cost_per_side: float = 0.0005
+
 
 def load_clean(path="../data/clean_nifty.csv"):
     return pd.read_csv(path, parse_dates=["Date"]).set_index("Date")
+
 
 def prepare(df, hold):
     d = df.copy()
@@ -20,6 +24,7 @@ def prepare(df, hold):
     d["fwd_ret"] = d["exit_price"] / d["entry_price"] - 1
     return d
 
+
 def _window(d, start, end):
     m = d["fwd_ret"].notna()
     if start:
@@ -27,6 +32,7 @@ def _window(d, start, end):
     if end:  # the whole trade must finish inside the period
         m &= d["exit_date"] <= pd.Timestamp(end)
     return d[m]
+
 
 def get_events(df, cfg, start=None, end=None):
     d = prepare(df, cfg.hold)
@@ -42,6 +48,7 @@ def get_events(df, cfg, start=None, end=None):
                 busy_until = i + cfg.hold
         ev = ev.loc[keep]
     return ev
+
 
 def get_baseline(df, cfg, start=None, end=None):
     d = prepare(df, cfg.hold)
