@@ -59,7 +59,7 @@ Important honesty note: in this project, **the AI (Claude) proposed the definiti
 - **Compare against:** all normal days, same rules.
 - **Development period (2007 to 2017):** 92 events. Event mean +0.070% vs normal-day mean +0.118%. Difference -0.05%, 95% confidence interval about [-1.0%, +0.9%]. Includes zero, so no evidence.
 - **Robustness:** 3 thresholds x 4 holding periods = 12 tests. All 12 intervals include zero. Smallest p-value 0.246 vs the Bonferroni cutoff of 0.0042. Signs are mixed.
-- **Out-of-sample (2018 to 2026):** 39 events. Event mean -0.107% vs +0.116%. Difference -0.22%, CI [-1.81%, +1.11%]. Our pre-set pass/fail rule failed all 3 conditions. 14 of the 39 events are in 2020 (COVID crash), where prices kept falling after the signal.
+- **Out-of-sample (2018 to 2026):** 39 events. Event mean -0.107% vs +0.116%. Difference -0.22%, CI [-1.81%, +1.11%]. Our pre-set pass/fail rule failed all 3 conditions. 14 of the 39 events are in 2020; in the February-March COVID crash prices kept falling after the signal (three trades lost 6% to 18%).
 - **Falsification (diagnostic only):** excluding 2008 and 2020 flips the difference to +0.57% (CI [-0.16, 1.31]), but that was found after seeing results, so it is an idea for future testing, not a finding.
 - **Backtest (demonstration only):** 131 trades, net return -22.7% (gross -11.9%), max trade-level drawdown -52.7%. Buy-and-hold returned +336.8%.
 - **Conclusion:** the hypothesis is not supported. A negative result is fully acceptable for this assignment.
@@ -380,9 +380,15 @@ One `git push` was rejected ("fetch first") because GitHub had a commit that the
 
 ```
 nifty-fall-recovery/
-├── README.md                     Front page: method, results, limitations, how to run, video link
-├── requirements.txt              Exact package versions to rebuild the environment
+├── README.md                     Front page: method, results, limitations, known issues, how to run, video link
+├── LICENSE                       MIT licence (added after submission)
+├── requirements.txt              Packages needed to run the notebooks
+├── requirements-dev.txt          Packages needed for the tests and linter (added after submission)
+├── requirements-lock-windows.txt Exact package versions the notebooks were run with
+├── pyproject.toml                ruff (linter) and pytest settings
 ├── .gitignore                    Tells git to ignore venv/, checkpoints, caches
+├── .github/workflows/ci.yml      GitHub Actions: lint, notebook check and tests on every push
+├── tests/                        Rule tests on hand-built prices + regression tests of the reported numbers
 ├── data/
 │   ├── raw_nifty.csv             Untouched download from Yahoo (4,665 rows)
 │   └── clean_nifty.csv           Cleaned: Date, Open, High, Low, Close (4,664 rows)
@@ -403,7 +409,8 @@ nifty-fall-recovery/
     ├── AI_Usage_Note.pdf         Submitted note (max 1 page)
     ├── research_note.md          Text source of the research note
     ├── research_note_draft.md    Definitions written before results
-    └── ai_log.md                 Running AI usage log
+    ├── ai_log.md                 Running AI usage log
+    └── NIFTY_Project_Complete_Guide.md   This file
 ```
 Run order for the notebooks: 01, 02, 03, 04, 05, 06 (once), 07, 08.
 
@@ -441,7 +448,7 @@ Run order for the notebooks: 01, 02, 03, 04, 05, 06 (once), 07, 08.
 4. Dropped Adj Close and Volume. Kept Date, Open, High, Low, Close.
 5. The raw file is untouched.
 
-**Known caveats:** price index only (dividends ignored); the index isn't directly tradable; pre-2011 Open prices can be less reliable in some free datasets (we use Open as entry, so this is a small risk to note).
+**Known caveats:** price index only (dividends ignored); the index isn't directly tradable; pre-2011 Open prices are stale in this dataset. This was checked after submission: until about the end of 2010 the Open is almost always the previous close plus a tiny amount (median overnight gap 0.03% in 2007-2010 against 0.28% from 2011). 53 of the 92 development events are in 2007-2010, so for them "buy at the next open" is really "buy at the event-day close". Since 2011 the next open after an event has been on average 0.18% above the event close (0.10% after a normal day), so the stale opens probably flatter the development difference by under 0.1 percentage point. That favours the hypothesis and is tiny against the +-1% CI, so the conclusion is unchanged (README, "Known issues").
 
 ---
 
@@ -460,7 +467,7 @@ Run order for the notebooks: 01, 02, 03, 04, 05, 06 (once), 07, 08.
 | Baseline | All non-event days, same rules, same period | Market drifts up, so compare with normal days | n/a |
 | Recovery | Forward return above baseline mean; also win rate | Direct test of the claim | n/a |
 | Costs | 0.05% per side, 0.10% round trip | Typical brokerage plus slippage for an index future/ETF | not varied |
-| Split | Dev 2007-09 to 2017-12, OOS 2018-01 on | About 10 years each way; OOS contains 2020 and a range of regimes | n/a |
+| Split | Dev 2007-09 to 2017-12, OOS 2018-01 on | About 10 years of development and almost 9 years of OOS; OOS contains 2020 and a range of regimes | n/a |
 | CI method | Bootstrap (event i.i.d., baseline block bootstrap, block = 20) | No normality needed; block keeps overlap dependence | n/a |
 | Multiple testing | Bonferroni 0.05/12 = 0.0042 | Simple and conservative | n/a |
 | OOS rule | (1) event mean > baseline mean, (2) CI of difference excludes 0, (3) net mean > 0 after costs | Written before running OOS, so the goalposts couldn't move | n/a |
@@ -966,7 +973,7 @@ Markdown: "Demonstration only. The research found no evidence of an edge, so thi
 - All 12 CIs include 0. Smallest p = 0.246, far above 0.0042.
 - Signs mixed: 6 positive, 6 negative differences.
 - Hold = 1 is negative at all three thresholds (the market tends to keep falling the next day), but not significantly.
-- The prettiest cells (-3%/5 days: +0.58%; -2%/10 days: +0.39%) rest on 41 and 70 events with CIs about +-2% wide. **Don't pick them**; that is data snooping.
+- The prettiest cells (-3%/5 days: +0.58%; -2%/10 days: +0.39%) rest on 41 and 70 events with CIs about 3 percentage points wide ([-1.04, +2.28] and [-1.03, +1.96]). **Don't pick them**; that is data snooping.
 - Note: slightly different bootstrap settings (`n_boot=2000` in the grid vs 5,000 in `04_stats`) make the -2%/5 CI look a bit different, which is normal simulation noise.
 
 ### 11.3 Out-of-sample (2018-01 to 2026-09), run once, frozen -2% and 5 days
@@ -1026,7 +1033,7 @@ Markdown: "Demonstration only. The research found no evidence of an edge, so thi
 | Buy and hold max drawdown (daily) | -59.9% |
 | Time in market | 14.0% |
 
-**Reading:** costs alone took about 11 points off. The trades lost money even before costs. Most of the drawdown comes from 2008 and 2020. Buy-and-hold crushed it. Do not compare the two drawdown numbers (different measurement). This matches the research: no tradable edge.
+**Reading:** costs alone took about 11 points off. The trades lost money even before costs. The max drawdown is set in 2008 (equity peak after the last trade of December 2007, trough in November 2008), and the equity curve never gets back to that peak; the 2020 crash pushed it down again, to -46.6% below the same peak. Buy-and-hold crushed it. Do not compare the two drawdown numbers (different measurement). This matches the research: no tradable edge.
 
 ---
 
@@ -1070,7 +1077,7 @@ Markdown: "Demonstration only. The research found no evidence of an edge, so thi
 
 **Process notes (for honesty)**
 - The definitions, code, and commands were proposed by the AI. You ran, tested, and understood them. In the AI Usage Note the wording was corrected so it does not overclaim: for example, the pass/fail rule idea was the AI's suggestion, which you adopted.
-- I (the AI assistant) could open the GitHub repo root, the README and `requirements.txt`, but GitHub blocked automated access to the folder pages, so **I never directly verified `docs/`, `notebooks/`, `src/` and `data/` contents.** Verify them by hand in the browser (Part 14 checklist).
+- While this guide was first written, the AI assistant could only open the GitHub repo root, the README and `requirements.txt`, so it never directly verified `docs/`, `notebooks/`, `src/` and `data/`. That gap is now closed: a later audit re-ran notebooks 03 to 08 on the committed data (identical outputs) and the tests in `tests/` recompute the reported numbers on every push. It found the two issues listed under "Known issues" in the README (stale pre-2011 opens, and two minus signs lost in `Research_Note.pdf`).
 
 ---
 
@@ -1173,8 +1180,8 @@ git log --oneline                 # history
 10. **Why Bonferroni and what is multiple testing?** With 12 tests, one lucky result is expected. Dividing 0.05 by 12 gives 0.0042 as the cutoff. Nothing came close.
 11. **Why didn't you pick the best cell?** That would be data snooping. The -3%/5-day cell had only 41 events and a CI about +-2% wide.
 12. **How did you avoid overfitting?** Two parameters only, the primary test fixed in advance, nothing tuned on OOS, and OOS run once with a pre-set rule.
-13. **What did OOS show?** Difference -0.22%, CI [-1.81, +1.11], all three pass conditions failed. 14 of 39 events were in the 2020 crash.
-14. **Why did 2020 matter?** Falls kept coming after each signal (March 2020 trades lost 14% to 18% over 5 days), giving strong negative skew.
+13. **What did OOS show?** Difference -0.22%, CI [-1.81, +1.11], all three pass conditions failed. 14 of 39 events were in 2020.
+14. **Why did 2020 matter?** In the February-March crash, falls kept coming after the signal (two March 2020 trades lost 14% and 18% over 5 days), giving strong negative skew. Across all of 2020, half the 14 trades still made money.
 15. **Is the +0.57% ex-crash result a finding?** No. It was found after seeing OOS, its CI includes 0, and it is a hypothesis for new data.
 16. **What does the backtest show?** 131 trades, -22.7% net. It shows costs and drawdown; it is not a strategy.
 17. **Statistical vs economic significance?** Significant means unlikely to be luck; economic means big enough to matter after costs and risk. We found neither.
@@ -1192,7 +1199,7 @@ Anything below is a **new hypothesis** and must be tested on data you haven't al
 - Define events in **volatility units** (a fall of X standard deviations) rather than fixed percentages.
 - Test a **pre-registered regime filter** (e.g. only calm, non-crash markets) on new data.
 - Use a **stationary bootstrap** or Newey-West standard errors for overlapping returns.
-- Add **unit tests** (pytest) for `engine.py`, and a `run_all.py` that reproduces everything in one command.
+- Add a `run_all.py` that reproduces everything in one command. (Unit and regression tests with pytest were added after submission, in `tests/`.)
 - Add a **permutation test** (shuffle event labels) as another way to get a p-value.
 - Model **realistic costs** for futures (STT, brokerage, bid-ask spread, higher slippage in crashes).
 - Repeat on other indices (Bank Nifty, S&P 500) for more events and more power.
