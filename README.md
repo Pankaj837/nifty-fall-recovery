@@ -86,11 +86,12 @@ reproduce. Two issues were found. Neither changes a reported number or the concl
   0.28% from 2011, and 63% of 2007-2010 opens are within 0.05% of the previous close. 53 of the 92 development
   events fall in 2007-2010, so for them "entry at the next open" is in practice entry at the event-day close, and
   the overnight move is missed. This is a data-quality problem, not look-ahead (no later information is used).
-  From 2011, the next open after an event is on average 0.18% above the event-day close, against 0.10% after a
-  baseline day, so the stale opens probably flatter the development event-minus-baseline difference by under
-  0.1 percentage point. That is in the direction of the hypothesis and small against the +-1% confidence
-  interval, so the "no evidence" conclusion stands. A second data source (e.g. NSE's own index files) would be
-  needed to correct it.
+  Over 2011-2026, the next open after an event is on average 0.18% above the event-day close, against 0.10% after
+  a baseline day. In the development years 2011-2017 alone the sign is reversed (0.00% against 0.11%, a difference
+  of -0.11 percentage point with SE 0.13). So the stale opens probably shift the development event-minus-baseline
+  difference by about 0.1 percentage point, but the direction is uncertain. Either way it is small against the
+  +-1% confidence interval, so the "no evidence" conclusion stands. A second data source (e.g. NSE's own index
+  files) would be needed to correct it.
 - **`docs/Research_Note.pdf` lost two minus signs.** Section 11 reads "The difference is, 0.05%" and "The difference
   is, 0.22%"; both should be negative (-0.05% and -0.22%), as in the notebooks, this README and
   `docs/research_note.md`. The PDF is left as submitted.
