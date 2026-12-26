@@ -303,7 +303,7 @@ The point: the OOS period is a fair exam because you cannot have tuned to it.
 
 ## Part 5: Timeline: everything we did, step by step
 
-Environment: Windows, PowerShell, Python 3.13. Folder: `C:\Users\panka\nifty-fall-recovery`.
+Environment: Windows, PowerShell, Python 3.13. Folder: the cloned `nifty-fall-recovery` repo.
 
 ### Phase 0: Setup
 ```powershell
@@ -363,8 +363,8 @@ Demonstration: 131 trades, costs, drawdown, chart.
 ### Phase 10: Documents
 README, Research Note (PDF), AI Usage Note (PDF), AI log, requirements.txt. PDFs made by pasting text into Google Docs and downloading as PDF, then copying into `docs/` with:
 ```powershell
-copy "C:\Users\panka\Downloads\Research Note.pdf" docs\Research_Note.pdf -Force
-copy "C:\Users\panka\Downloads\AI Usage Note.pdf" docs\AI_Usage_Note.pdf -Force
+copy "<path to>\Research Note.pdf" docs\Research_Note.pdf -Force
+copy "<path to>\AI Usage Note.pdf" docs\AI_Usage_Note.pdf -Force
 ```
 
 ### Phase 11: Video and submission
@@ -1127,7 +1127,7 @@ IIT Bombay, Chemical Engineering (3rd year)
 
 ### PowerShell
 ```powershell
-cd C:\Users\panka\nifty-fall-recovery      # go to the repo
+cd nifty-fall-recovery      # go to the repo
 venv\Scripts\activate                       # turn on the environment
 dir                                         # list files (dir docs, dir src ...)
 notepad README.md                           # edit a file
