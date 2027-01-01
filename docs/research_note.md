@@ -26,7 +26,7 @@
 
 
 
-**Test period.** Development is 2007-09 to 2017-12. Out-of-sample is 2018-01 onward, unseen until the primary test and the robustness grid were finished, and run once. Trades that cross the boundary are dropped.
+**Test period.** Development is 2007-09 to 2017-12. Out-of-sample is 2018-01 onward, and was run once. Its forward returns were not computed until the primary test and the robustness grid were finished, although the data checks had covered all years. Trades that cross the boundary are dropped.
 
 
 
