@@ -7,11 +7,13 @@ Each test recomputes, from data/clean_nifty.csv and src/, a number printed in a 
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import pytest
 from scipy.stats import binomtest
 
 from engine import Config, get_baseline, get_events, load_clean
-from research_stats import diff_test, summarize
+from posthoc_checks import PERIODS, difference, random_trades, smallest_detectable_effect
+from research_stats import bootstrap_ci, diff_test, summarize
 
 DATA = Path(__file__).resolve().parents[1] / "data" / "clean_nifty.csv"
 DEV_END, OOS_START = "2017-12-31", "2018-01-01"
@@ -131,3 +133,53 @@ def test_backtest(df):
     assert round((bh.iloc[-1] / first_entry - 1) * 100, 1) == 336.8
     assert round((bh / bh.cummax() - 1).min() * 100, 1) == -59.9
     assert round(len(trades) * cfg.hold / len(df) * 100, 1) == 14.0
+
+
+def test_bootstrap_details(df):
+    # 04_stats output: 95% interval of the event mean and the share of resampled differences at or below 0
+    ev, base = (f(df, Config(), end=DEV_END)["fwd_ret"] for f in (get_events, get_baseline))
+    assert (bootstrap_ci(ev) * 100).round(3).tolist() == [-0.904, 1.037]
+    assert diff_test(ev, base)["boot_share_diff<=0"] == pytest.approx(0.529, abs=0.0005)
+    assert summarize([1.0, 2.0, 3.0])["std_%"] == pytest.approx(100.0)  # sample standard deviation
+
+
+@pytest.mark.parametrize(
+    "period, cfg, diff, lo, hi, detectable",
+    [
+        ("development", Config(), -0.05, -1.02, 0.93, 1.4),
+        ("out-of-sample", Config(), -0.22, -1.81, 1.11, 2.1),
+        ("development", Config(hold=6), 0.27, -0.66, 1.25, 1.4),
+        ("out-of-sample", Config(hold=6), 0.14, -1.42, 1.58, 2.1),
+        ("development", Config(decluster=False), 0.15, -0.76, 1.09, 1.3),
+    ],
+)
+def test_known_issues_numbers(df, period, cfg, diff, lo, hi, detectable):
+    r = difference(df, cfg, *PERIODS[period])
+    assert (round(r["diff_%"], 2), round(r["ci_lo_%"], 2), round(r["ci_hi_%"], 2)) == (diff, lo, hi)
+    assert round(smallest_detectable_effect(r), 1) == detectable
+
+
+def test_grid_on_the_out_of_sample_period(df):
+    results = {}
+    for thr, hold in GRID:
+        cfg = Config(threshold=thr / 100, hold=hold)
+        ev, base = (f(df, cfg, start=OOS_START)["fwd_ret"] for f in (get_events, get_baseline))
+        results[thr, hold] = diff_test(ev, base, n_boot=10)
+    assert [cell for cell, r in results.items() if r["diff_%"] <= 0] == [(-2.0, 5)]
+    assert round(min(r["p_one_sided"] for r in results.values()), 3) == 0.020
+
+
+def test_random_trades_with_the_same_exposure(df):
+    trades = get_events(df, Config())
+    assert round(trades["fwd_ret"].mean() * 100, 2) == 0.02
+    assert (trades.loc["2020-02":"2020-03"].shape[0], trades.loc["2020"].shape[0]) == (6, 14)
+    draws = random_trades(df, len(trades))
+    assert np.percentile(draws, [5, 50, 95]).round().tolist() == [-41, -2, 60]
+
+
+def test_random_trades_never_overlap():
+    # Every 2-day trade gains 1% before costs, and 3 of them fill 6 days exactly, so there is only one possible total.
+    days = pd.bdate_range("2020-01-01", periods=7)
+    prices = pd.DataFrame({"Open": 100.0, "Close": 101.0}, index=days)
+    totals = random_trades(prices, 3, hold=2, n_draws=5)
+    assert totals == pytest.approx([((1.01 - COST) ** 3 - 1) * 100] * 5)

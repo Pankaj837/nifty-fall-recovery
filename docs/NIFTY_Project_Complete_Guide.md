@@ -215,7 +215,7 @@ Example: yesterday 10,000, today 9,800 gives `9800/10000 - 1 = -0.02 = -2%`.
 5. The 2.5th and 97.5th percentiles of those means form the 95% CI.
 Advantages: no assumption that returns are bell-shaped (they aren't; they are fat-tailed).
 
-**Block bootstrap.** Ordinary bootstrap assumes each observation is independent. Our **baseline** 5-day returns overlap heavily (Monday's window and Tuesday's window share 4 days), so they are not independent. Block bootstrap resamples **chunks of 20 consecutive days** instead of single days, which keeps the dependence inside each chunk. The result is a more honest (wider) uncertainty.
+**Block bootstrap.** Ordinary bootstrap assumes each observation is independent. Our **baseline** 5-day returns overlap heavily (Monday's window and Tuesday's window share 4 days), so they are not independent. Block bootstrap resamples **chunks of 20 consecutive baseline days** instead of single days, which keeps the dependence inside each chunk. The result is a more honest (wider) uncertainty.
 
 **Null hypothesis and alternative.**
 - Null (H0): event returns are **not** higher than baseline returns.
@@ -230,7 +230,7 @@ We look for evidence against H0.
 
 **Sign test (binomial test).** Asks: is the share of winning trades among events higher than the share among normal days? Ours: 49.6% vs 54.0%, p = 0.861. It ignores the size of returns, so it isn't distorted by extreme crashes.
 
-**Multiple testing.** If you run many tests, some will look "significant" by pure luck. At the 5% level, 1 in 20 tests will pass by chance. We ran 12 (the grid), so one lucky cell would be *expected*.
+**Multiple testing.** If you run many tests, some will look "significant" by pure luck. At the 5% level, 1 in 20 tests will pass by chance. We ran 12 (the grid), so the chance of at least one lucky cell is well above 5% (46% if the cells were independent).
 
 **Bonferroni correction.** The simplest fix: divide your significance level by the number of tests: `0.05 / 12 = 0.0042`. Only p-values below 0.0042 count. Ours: the smallest p is 0.246, far above.
 
@@ -325,6 +325,8 @@ git push -u origin main
 ```
 
 ### Phase 1: Lock the definitions BEFORE seeing any result
+
+(One exception: the exit wording was clarified half an hour later, before any average was computed. See Known issues in the README.)
 Written in `docs/research_note_draft.md` (see Part 8). This is your defence against data snooping.
 
 ### Phase 2: Get the data (`notebooks/01_data.ipynb`)
@@ -463,7 +465,7 @@ Run order for the notebooks: 01, 02, 03, 04, 05, 06 (once), 07, 08.
 | Entry | Next trading day's open | Return only known at close, so buying that close is look-ahead | not tested |
 | Exit | Close of day `hold` (entry day = day 1) | Clear, reproducible | hold 1, 3, 10 |
 | Main hold | 5 days (about 1 trading week) | Fixed in advance, matches "next few trading days" | 1, 3, 10 |
-| Overlap | Decluster: ignore new events while a trade is open | Nearby falls are one market episode, not independent | raw count reported (145 vs 92) |
+| Overlap | Decluster: ignore new events while a trade is open | Nearby falls are one market episode, not independent | raw count reported (145 vs 92); keeping all 145 gives +0.15% instead of -0.05%, still with 0 inside the CI |
 | Baseline | All non-event days, same rules, same period | Market drifts up, so compare with normal days | n/a |
 | Recovery | Forward return above baseline mean; also win rate | Direct test of the claim | n/a |
 | Costs | 0.05% per side, 0.10% round trip | Typical brokerage plus slippage for an index future/ETF | not varied |
@@ -803,7 +805,7 @@ grid = pd.DataFrame(rows).round(3)
 print(grid.to_string(index=False))
 print("Bonferroni p-value cutoff for", len(grid), "tests:", round(0.05 / len(grid), 4))
 ```
-Markdown: "Robustness grid: 3 thresholds x 4 holding periods = 12 tests, development data only. The primary test was fixed in advance (-2%, hold 5). The other 11 cells are only a stability check. I will NOT pick the best cell. With 12 tests, one 'significant' result is expected by chance, so I compare p-values against the Bonferroni cutoff, not 0.05."
+Markdown: "Robustness grid: 3 thresholds x 4 holding periods = 12 tests, development data only. The primary test was fixed in advance (-2%, hold 5). The other 11 cells are only a stability check. I will NOT pick the best cell. With 12 tests at 5%, the chance of at least one false positive is well above 5% (up to 46%), so I compare p-values against the Bonferroni cutoff, not 0.05."
 
 ### 06_oos.ipynb (run ONCE)
 Markdown cell first (the frozen rule):
@@ -972,7 +974,7 @@ Markdown: "Demonstration only. The research found no evidence of an edge, so thi
 **Reading:**
 - All 12 CIs include 0. Smallest p = 0.246, far above 0.0042.
 - Signs mixed: 6 positive, 6 negative differences.
-- Hold = 1 is negative at all three thresholds (the market tends to keep falling the next day), but not significantly.
+- Hold = 1 is negative at all three thresholds in development, but not significantly, and it does not repeat from 2018 on, so I do not read it as a pattern.
 - The prettiest cells (-3%/5 days: +0.58%; -2%/10 days: +0.39%) rest on 41 and 70 events with CIs about 3 percentage points wide ([-1.04, +2.28] and [-1.03, +1.96]). **Don't pick them**; that is data snooping.
 - Note: slightly different bootstrap settings (`n_boot=2000` in the grid vs 5,000 in `04_stats`) make the -2%/5 CI look a bit different, which is normal simulation noise.
 
@@ -1002,7 +1004,7 @@ Markdown: "Demonstration only. The research found no evidence of an edge, so thi
 | CI for difference excludes 0 | [-1.81, 1.11] | No |
 | Net mean > 0 after costs | -0.207% | No |
 
-**Development vs OOS:** both differences are negative (-0.05% then -0.22%), both CIs include 0. The relationship "didn't persist" because it was never there. What changed: fewer events (92 to 39, so less power), 36% of OOS events sit in 2020 (March 2020 trades lost -14.4% and -18.0% over 5 days), which makes the skew very negative.
+**Development vs OOS:** both differences are negative (-0.05% then -0.22%), both CIs include 0. There was no detectable relationship in development, so there was nothing to persist. What changed: fewer events (92 to 39, so less power), 36% of OOS events sit in 2020 (March 2020 trades lost -14.4% and -18.0% over 5 days), which makes the skew very negative.
 
 ### 11.4 Falsification diagnostics (full sample, run after seeing OOS)
 
@@ -1017,7 +1019,7 @@ Markdown: "Demonstration only. The research found no evidence of an edge, so thi
 
 **Reading:** the outcome depends on the crash years. In calmer markets, dips may bounce; in crashes, falls keep coming. But this was found **after** seeing results and its CI still includes 0, so it is a hypothesis to test on new data, not a finding. Do not present it as the result.
 
-**Evidence that would make you reject the hypothesis (and it was observed):** CIs for the difference including 0 in both periods; negative net mean after costs; mixed signs across neighbouring settings.
+**What counts against the hypothesis:** CIs that include 0 in both periods, a negative net mean after costs and mixed signs across neighbouring settings (all observed) mean "not supported". They do not disprove it: for that, the upper end of the CI would have to be below the smallest bounce worth trading, and ours are +0.9% and +1.1%.
 
 ### 11.5 Backtest (demonstration only; full sample including OOS)
 
@@ -1033,7 +1035,7 @@ Markdown: "Demonstration only. The research found no evidence of an edge, so thi
 | Buy and hold max drawdown (daily) | -59.9% |
 | Time in market | 14.0% |
 
-**Reading:** costs alone took about 11 points off. The trades lost money even before costs. The max drawdown is set in 2008 (equity peak after the last trade of December 2007, trough in November 2008), and the equity curve never gets back to that peak; the 2020 crash pushed it down again, to -46.6% below the same peak. Buy-and-hold crushed it. Do not compare the two drawdown numbers (different measurement). This matches the research: no tradable edge.
+**Reading:** costs alone took about 11 points off. The average trade was flat before costs (+0.02%); compounding volatile returns turned that into -11.9%. The max drawdown is set in 2008 (equity peak after the last trade of December 2007, trough in November 2008), and the equity curve never gets back to that peak; the 2020 crash pushed it down again, to -46.6% below the same peak. Buy-and-hold did far better, but it is always invested, while the strategy is invested 14% of the time with idle cash earning nothing; random 5-day trades with the same costs do about as badly (5-95%: -41% to +60%). Do not compare the two drawdown numbers (different measurement). This matches the research: no tradable edge.
 
 ---
 
@@ -1176,7 +1178,7 @@ git log --oneline                 # history
 6. **Why declustering?** Falls cluster in time, so nearby events aren't independent. Counting them separately would fake a bigger sample. It cut 145 events to 92.
 7. **Why a block bootstrap for the baseline?** Baseline 5-day returns overlap, so they are dependent. Resampling in 20-day blocks preserves that dependence and gives honest uncertainty.
 8. **What does the confidence interval tell you?** The range of differences compatible with the data. Mine included zero, so I can't tell "no effect" from a small one. It is "no evidence", not "proof of no effect".
-9. **What does p = 0.246 mean?** If there were really no effect, a result at least this favourable would appear about 25% of the time. So nothing surprising.
+9. **What does p = 0.246 mean?** If there were really no effect, a result at least this favourable would appear about 25% of the time in one cell chosen in advance. This is the smallest of 12, which will usually be this low by luck. So nothing surprising.
 10. **Why Bonferroni and what is multiple testing?** With 12 tests, one lucky result is expected. Dividing 0.05 by 12 gives 0.0042 as the cutoff. Nothing came close.
 11. **Why didn't you pick the best cell?** That would be data snooping. The -3%/5-day cell had only 41 events and a CI about +-2% wide.
 12. **How did you avoid overfitting?** Two parameters only, the primary test fixed in advance, nothing tuned on OOS, and OOS run once with a pre-set rule.
@@ -1185,7 +1187,7 @@ git log --oneline                 # history
 15. **Is the +0.57% ex-crash result a finding?** No. It was found after seeing OOS, its CI includes 0, and it is a hypothesis for new data.
 16. **What does the backtest show?** 131 trades, -22.7% net. It shows costs and drawdown; it is not a strategy.
 17. **Statistical vs economic significance?** Significant means unlikely to be luck; economic means big enough to matter after costs and risk. We found neither.
-18. **What would make you reject the hypothesis?** CIs including 0 in both periods, negative net mean after costs, mixed signs across nearby settings. All were observed.
+18. **What would make you reject the hypothesis?** An upper CI end below the smallest bounce worth trading. I did not get that (mine are +0.9% and +1.1%). What I observed (CIs including 0, negative net mean, mixed signs) means "not supported", not "disproved".
 19. **What did AI do and what did you do?** AI proposed the definitions, code and commands. I ran everything, checked outputs, fixed errors (PowerShell commas, UTF-16, git remote), corrected the AI note to avoid overclaiming, and can explain each step. (Only claim what is true.)
 20. **What would you do with more time?** See Part 17.
 
@@ -1200,7 +1202,7 @@ Anything below is a **new hypothesis** and must be tested on data you haven't al
 - Test a **pre-registered regime filter** (e.g. only calm, non-crash markets) on new data.
 - Use a **stationary bootstrap** or Newey-West standard errors for overlapping returns.
 - Add a `run_all.py` that reproduces everything in one command. (Unit and regression tests with pytest were added after submission, in `tests/`.)
-- Add a **permutation test** (shuffle event labels) as another way to get a p-value.
+- Add a **permutation test** as another way to get a p-value: shift the whole event series in time by a random amount, which keeps the clustering of falls (shuffling single event labels would destroy it).
 - Model **realistic costs** for futures (STT, brokerage, bid-ask spread, higher slippage in crashes).
 - Repeat on other indices (Bank Nifty, S&P 500) for more events and more power.
 
@@ -1226,7 +1228,7 @@ Numbers can differ slightly in the third decimal if you change bootstrap seeds o
 Record in one Chrome window with tabs: README, `02_validation`, `03_events`, `04_stats`, `05_robustness`, `06_oos`, `07_falsification`, `08_backtest`. Only point with the mouse; never run cells. Win+Alt+R starts and stops recording. (Never "Run All" on `06_oos`.)
 
 **0:00 to 0:15. README top**
-"Hi, I'm Pankaj Gurjar. I tested whether NIFTY tends to recover over the next few days after a fall of 2% or more in one day. I fixed all definitions before looking at results, and my answer is that there is no evidence it does."
+"Hi, I'm Pankaj Gurjar. I tested whether NIFTY tends to recover over the next few days after a fall of 2% or more in one day. I fixed the definitions before computing any returns, except for one clarification of the exit day, and my answer is that there is no evidence it does."
 *Show: title, Hypothesis section, bold "Result: no evidence" line.*
 
 **0:15 to 0:40. `02_validation`**
@@ -1246,7 +1248,7 @@ Record in one Chrome window with tabs: README, `02_validation`, `03_events`, `04
 *Show: whole table, CI columns, p column and the Bonferroni line, `diff_%` signs, the -3%/5 and -2%/10 rows.*
 
 **1:50 to 2:15. `06_oos`**
-"I froze the settings and the pass-fail rule first, then ran 2018 onward once. There were 39 events, the difference was minus 0.22%, and all three conditions failed. 14 of those events are in the 2020 crash, where prices kept falling after the signal."
+"I froze the settings and the pass-fail rule first, then ran 2018 onward once. There were 39 events, the difference was minus 0.22%, and all three conditions failed. 14 of those events are in 2020, 6 of them in the February-March crash, where prices kept falling after the signal."
 *Show: the rule markdown, `n = 39`, means, `diff_%`, the year counts (2020 = 14).*
 
 **2:15 to 2:40. `07_falsification`, then `08_backtest`**
@@ -1254,7 +1256,7 @@ Record in one Chrome window with tabs: README, `02_validation`, `03_events`, `04
 *Show: "Excl. 2008 & 2020" row and the diagnostics note; then trades = 131, net = -22.7, the equity chart, the "Demonstration only" note.*
 
 **2:40 to 3:00. README, Limitations**
-"The limits are small samples, events clustered in crashes, one data source, and one missing date I couldn't verify. I used Claude for code and commands and checked every output, and my AI note lists what went wrong. My main learning is that a negative result is valid, and that one lucky cell in a big grid is expected by chance. Thank you."
+"The limits are small samples, events clustered in crashes, one data source, and one missing date I couldn't verify. I used Claude for code and commands and checked every output, and my AI note lists what went wrong. My main learning is that a negative result is valid, and that a lucky cell in a big grid is quite likely by chance. Thank you."
 *Show: Limitations section, then scroll to "Why these statistics".*
 
 ---
